@@ -1,0 +1,11 @@
+node_modules
+.git
+artifacts
+screenshots
+attachments
+.vercel
+.env
+.env.*
+*.log
+.grok/preview.log
+.grok/status
