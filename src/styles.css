@@ -6,17 +6,17 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 
 @theme {
-  --color-bg: #07090f;
-  --color-surface: #0c121b;
-  --color-raised: #131b27;
-  --color-fg: #d5e7ee;
-  --color-muted: #7f97a8;
-  --color-amber: #3ee0c2;
-  --color-ink: #04140f;
-  --color-ok: #3dffb0;
-  --color-danger: #ff5b6a;
-  --color-heat: #ffb15a;
-  --color-line: #1a2c3c;
+  --color-bg: #1c1c14;
+  --color-surface: #202018;
+  --color-raised: #34342a;
+  --color-fg: #ebe6d6;
+  --color-muted: #a7a496;
+  --color-amber: #e2a23a;
+  --color-ink: #1c1c14;
+  --color-ok: #a3b56b;
+  --color-danger: #b65841;
+  --color-heat: #d4783a;
+  --color-line: #34342a;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --radius-sm: 0.25rem;
@@ -58,21 +58,7 @@
 }
 
 .glow-title {
-  text-shadow: 0 0 28px color-mix(in oklab, var(--color-amber) 70%, transparent);
-}
-
-.scene-frame {
-  position: relative;
-  height: 100%;
-  width: 100%;
-}
-
-.scene-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(7, 9, 15, 0.55) 100%);
+  text-shadow: 0 0 28px color-mix(in oklab, var(--color-amber) 55%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

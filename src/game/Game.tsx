@@ -40,7 +40,6 @@ import { Orders } from "./views/Orders";
 import { People } from "./views/People";
 import { Room } from "./views/Room";
 import { Talents } from "./views/Talents";
-import { GarageScene } from "./scene/GarageScene";
 
 const NAV: { id: ViewId; label: string; short: string; icon: typeof Server }[] = [
   { id: "dash", label: "Tableau de bord", short: "Bord", icon: LayoutDashboard },
@@ -148,11 +147,11 @@ function Boot() {
   }, []);
 
   return (
-    <main className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,1.05fr)_minmax(18rem,0.95fr)]">
-      <section className="order-2 flex flex-col justify-center px-5 py-8 lg:order-1 lg:px-12">
+    <main className="flex min-h-dvh flex-col justify-center bg-bg px-5 py-8">
+      <section className="mx-auto w-full max-w-md">
         <p className="font-mono text-xs uppercase tracking-widest text-amber">Ère 1 · Garage</p>
         <h1 className="glow-title mt-2 text-5xl font-medium tracking-tight">UPTIME</h1>
-        <p className="mt-3 max-w-md text-base text-muted">
+        <p className="mt-3 text-base text-muted">
           Fais grandir un hébergeur. Rien ne marche tout seul : tu poses l'adresse, la route, le port. Si tu sautes une étape, le client revient.
         </p>
         <form
@@ -219,10 +218,6 @@ function Boot() {
           </div>
         </form>
       </section>
-      <aside className="relative order-1 h-64 border-b border-line lg:order-2 lg:h-auto lg:border-b-0">
-        <GarageScene poster />
-        <p className="pointer-events-none absolute bottom-3 left-4 font-mono text-xs text-amber/80">garage · 16 A · box du salon</p>
-      </aside>
     </main>
   );
 }
@@ -258,8 +253,7 @@ function Shell() {
             </p>
           </div>
           <div className="text-right">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-amber">/caisse</p>
-            <p className="font-mono text-base text-ok">{euro(save.cash)}</p>
+            <p className="font-mono text-base text-amber">{euro(save.cash)}</p>
             <p className={cn("font-mono text-xs", rate >= 0 ? "text-ok" : "text-danger")}>{euro(rate)}/mois</p>
           </div>
           <button type="button" className="w-24 text-left" onClick={() => go("talents")}>
@@ -303,7 +297,7 @@ function Shell() {
             ))}
           </div>
           <button type="button" className="min-h-11 shrink-0 px-2 text-sm text-muted" onClick={togglePause}>
-            {save.speed === 0 ? "Temps figé" : "Pause"}
+            {save.speed === 0 ? "Temps figé" : "Pause : espace"}
           </button>
           <button
             type="button"
@@ -365,26 +359,18 @@ function Shell() {
         })}
       </nav>
 
-      <div className="relative min-h-0 flex-1">
-        <div className="absolute inset-0 z-0">
-          <GarageScene />
-        </div>
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         {menu ? <Menu wipe={wipe} setWipe={setWipe} /> : null}
         {bell ? <Alerts /> : null}
-        <div className={cn("relative z-10 h-full", view === "room" ? "pointer-events-none" : "overflow-y-auto")}>
-          {view === "room" ? (
-            <Room />
-          ) : (
-            <div className="mx-auto w-full max-w-6xl p-3 md:p-4">
-              {view === "dash" ? <Dash /> : null}
-              {view === "net" ? <Net /> : null}
-              {view === "infra" ? <Infra /> : null}
-              {view === "clients" ? <People /> : null}
-              {view === "orders" ? <Orders /> : null}
-              {view === "stock" || view === "shop" ? <Market /> : null}
-              {view === "talents" ? <Talents /> : null}
-            </div>
-          )}
+        <div className="mx-auto w-full max-w-6xl p-3 md:p-4">
+          {view === "dash" ? <Dash /> : null}
+          {view === "room" ? <Room /> : null}
+          {view === "net" ? <Net /> : null}
+          {view === "infra" ? <Infra /> : null}
+          {view === "clients" ? <People /> : null}
+          {view === "orders" ? <Orders /> : null}
+          {view === "stock" || view === "shop" ? <Market /> : null}
+          {view === "talents" ? <Talents /> : null}
         </div>
       </div>
     </div>

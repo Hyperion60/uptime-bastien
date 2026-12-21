@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RACK_U } from "../data";
 import { euro, ram, remain, wattsLabel } from "../format";
 import {
   backupNow,
@@ -11,46 +12,111 @@ import {
   resetBreaker,
   sellServer,
 } from "../logic";
-import { useFocus } from "../scene/focus";
 import { act, useGame } from "../store";
+import type { Save, Server } from "../types";
 import { Button, Kicker, Meter, Panel, cn } from "../ui";
 import { ForwardBox, NetEditor } from "../widgets";
 
+type FaceRow =
+  | { kind: "server"; u: number; span: number; srv: Server }
+  | { kind: "router"; u: number }
+  | { kind: "empty"; u: number };
+
+function face(save: Save): FaceRow[] {
+  const skip = new Set<number>();
+  const rows: FaceRow[] = [];
+  const placed = save.servers
+    .filter((srv) => srv.uStart)
+    .map((srv) => ({ srv, u: srv.uStart as number }))
+    .sort((a, b) => a.u - b.u);
+  const at = new Map<number, FaceRow>();
+  for (const { srv, u } of placed) {
+    at.set(u, { kind: "server", u, span: srv.u, srv });
+    for (let i = 1; i < srv.u; i++) skip.add(u + i);
+  }
+  if (save.router.racked && save.router.uStart) {
+    at.set(save.router.uStart, { kind: "router", u: save.router.uStart });
+  }
+  for (let u = 1; u <= RACK_U; u++) {
+    if (skip.has(u)) continue;
+    rows.push(at.get(u) ?? { kind: "empty", u });
+  }
+  return rows;
+}
+
 export function Room() {
   const save = useGame((s) => s.save);
-  const id = useFocus((s) => s.id);
-  const pick = useFocus((s) => s.pick);
+  const [id, setId] = useState<string | null>(null);
   useEffect(() => {
-    if (id && !save.servers.some((sv) => sv.id === id)) pick(null);
-  }, [id, pick, save.servers]);
+    if (id && !save.servers.some((sv) => sv.id === id)) setId(null);
+  }, [id, save.servers]);
 
   return (
-    <div className="pointer-events-none absolute inset-0">
-      <div className={cn("pointer-events-auto absolute bottom-3 left-3 w-64 border border-line bg-surface/92 p-3 backdrop-blur-sm", id && "max-md:hidden")}>
-        <div className="mb-2 flex items-center justify-between">
-          <Kicker>/power</Kicker>
+    <div className="grid items-start gap-3 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="border border-line bg-surface">
+        <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <Kicker>Étagère {RACK_U}U</Kicker>
           <span className="font-mono text-xs text-muted">{wattsLabel(save.env.watts)}</span>
         </div>
-        <Meter value={save.env.watts} max={3500} tone={save.breakerTripped || save.env.watts > 2800 ? "danger" : "amber"} />
-        <p className="mt-2 font-mono text-xs text-muted">
-          {save.env.indoor.toFixed(1)} °C · disjoncteur {save.breakerTripped ? "ouvert" : "fermé"}
-        </p>
-        {save.breakerTripped ? (
-          <Button className="mt-2" variant="primary" onClick={() => act((s) => resetBreaker(s))}>
-            Réarmer
-          </Button>
-        ) : (
-          <p className="mt-2 text-xs text-muted">Glisse pour tourner autour du garage. Clique une machine.</p>
-        )}
-      </div>
-      {id ? (
-        <aside className="pointer-events-auto absolute inset-x-2 bottom-2 max-h-[58%] overflow-y-auto border border-line bg-surface/95 p-2 backdrop-blur-md md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-1.5rem)] md:w-[26rem]">
-          <div className="mb-2 flex justify-end">
-            <Button onClick={() => pick(null)}>Fermer</Button>
+        <ul>
+          {face(save).map((row) => {
+            if (row.kind === "empty") {
+              return (
+                <li key={row.u} className="border-b border-line px-3 py-2 font-mono text-xs text-muted">
+                  U{row.u}
+                </li>
+              );
+            }
+            if (row.kind === "router") {
+              const on = save.router.powered && !save.breakerTripped;
+              return (
+                <li key="router" className="flex items-center gap-2 border-b border-line px-3 py-2">
+                  <span className={cn("size-2 shrink-0 rounded-full", on ? "bg-ok" : "bg-raised")} />
+                  <span className="text-sm">Routeur</span>
+                  <span className="font-mono text-xs text-muted">U{row.u}</span>
+                </li>
+              );
+            }
+            const srv = row.srv;
+            const on = srv.powered && !srv.diskDead && !save.breakerTripped;
+            return (
+              <li key={srv.id} className="border-b border-line">
+                <button
+                  type="button"
+                  onClick={() => setId(srv.id)}
+                  className={cn("flex w-full items-start gap-2 px-3 py-2 text-left", id === srv.id ? "bg-raised" : "hover:bg-bg")}
+                  style={{ minHeight: `${row.span * 2.25}rem` }}
+                >
+                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", on ? "bg-ok" : srv.diskDead ? "bg-danger" : "bg-raised")} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm">{srv.name}</span>
+                    <span className="font-mono text-xs text-muted">
+                      U{row.u} · {srv.cpu}c · {ram(srv.ramMb)}
+                      {srv.hypervisor ? " · HV" : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-sm">Disjoncteur 16 A</p>
+            <span className={cn("font-mono text-xs", save.breakerTripped ? "text-danger" : "text-ok")}>
+              {save.breakerTripped ? "ouvert" : "fermé"}
+            </span>
           </div>
-          <Detail key={id} id={id} />
-        </aside>
-      ) : null}
+          <Meter value={save.env.watts} max={3500} tone={save.breakerTripped || save.env.watts > 2800 ? "danger" : "amber"} />
+          <p className="mt-2 text-sm text-muted">{save.env.indoor.toFixed(1)} °C dans le garage.</p>
+          {save.breakerTripped ? (
+            <Button className="mt-2" variant="primary" onClick={() => act((s) => resetBreaker(s))}>
+              Réarmer
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div>{id ? <Detail key={id} id={id} /> : <Panel title="Salle"><p className="text-sm text-muted">Choisis une machine sur l'étagère.</p></Panel>}</div>
     </div>
   );
 }

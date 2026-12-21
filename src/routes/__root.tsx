@@ -15,7 +15,7 @@ export const Route = createRootRoute({
         name: "description",
         content: "Fais grandir un hébergeur, du garage jusqu'à l'opérateur. Rien ne marche tout seul.",
       },
-      { name: "theme-color", content: "#07090f" },
+      { name: "theme-color", content: "#1c1c14" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
