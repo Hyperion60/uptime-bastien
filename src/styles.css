@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@theme {
+  --color-bg: #07090f;
+  --color-surface: #0c121b;
+  --color-raised: #131b27;
+  --color-fg: #d5e7ee;
+  --color-muted: #7f97a8;
+  --color-amber: #3ee0c2;
+  --color-ink: #04140f;
+  --color-ok: #3dffb0;
+  --color-danger: #ff5b6a;
+  --color-heat: #ffb15a;
+  --color-line: #1a2c3c;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.45rem;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+}
+
+@keyframes led-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.led-blink {
+  animation: led-blink 1.8s ease-in-out infinite;
+}
+
+.glow-title {
+  text-shadow: 0 0 28px color-mix(in oklab, var(--color-amber) 70%, transparent);
+}
+
+.scene-frame {
+  position: relative;
+  height: 100%;
+  width: 100%;
+}
+
+.scene-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(7, 9, 15, 0.55) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led-blink {
+    animation: none;
+  }
+}
