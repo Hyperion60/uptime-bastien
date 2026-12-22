@@ -367,7 +367,7 @@ function Shell() {
 
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0 z-0">
-          <GarageScene />
+          <GarageScene active={view === "room"} />
         </div>
         {menu ? <Menu wipe={wipe} setWipe={setWipe} /> : null}
         {bell ? <Alerts /> : null}

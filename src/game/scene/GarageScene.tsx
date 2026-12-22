@@ -30,21 +30,85 @@ const LAN_LOOP: [number, number][] = [
   [-0.85, -0.7],
 ];
 
-export function GarageScene({ poster = false }: { poster?: boolean }) {
+const noRaycast = () => {
+  /* décor : pas de test de souris */
+};
+
+const ledMats: { mat: THREE.MeshBasicMaterial; on: boolean }[] = [];
+
+function pixelBudget() {
+  const ratio = window.devicePixelRatio || 1;
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  return {
+    dpr: [1, coarse || ratio >= 2 ? 1.15 : 1.35] as [number, number],
+    antialias: !coarse && ratio < 1.75,
+  };
+}
+
+function FrameDriver({ live }: { live: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!live) {
+      invalidate();
+      return;
+    }
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 32) return;
+      last = now;
+      invalidate();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [invalidate, live]);
+  return null;
+}
+
+function LedPulse() {
+  useFrame((state) => {
+    const pulse = 0.55 + Math.sin(state.clock.elapsedTime * 4) * 0.45;
+    for (let i = 0; i < ledMats.length; i++) {
+      const led = ledMats[i];
+      if (!led) continue;
+      led.mat.opacity = led.on ? pulse : 0.2;
+    }
+  });
+  return null;
+}
+
+export function GarageScene({ poster = false, active = true }: { poster?: boolean; active?: boolean }) {
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const [shown, setShown] = useState(true);
+  const budget = useRef<ReturnType<typeof pixelBudget> | null>(null);
+  useEffect(() => {
+    setReady(true);
+    const onVis = () => setShown(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
   if (!ready) return <div className="h-full w-full bg-bg" />;
+  if (!budget.current) budget.current = pixelBudget();
   return (
     <div className="scene-frame">
       <Canvas
         flat
         orthographic
-        dpr={[1, 1.75]}
-        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+        frameloop="demand"
+        dpr={budget.current.dpr}
+        gl={{
+          antialias: budget.current.antialias,
+          alpha: false,
+          stencil: false,
+          powerPreference: "high-performance",
+        }}
         camera={{ position: [7.4, 7.6, 7.4], zoom: 78, near: 0.1, far: 140 }}
         style={{ width: "100%", height: "100%", touchAction: "none" }}
       >
         <color attach="background" args={["#07090f"]} />
+        <FrameDriver live={active && shown} />
+        <LedPulse />
         <Scene poster={poster} />
       </Canvas>
     </div>
@@ -140,6 +204,7 @@ function Floor() {
         <meshBasicMaterial color="#070b12" toneMapped={false} />
       </mesh>
       <Grid
+        raycast={noRaycast}
         position={[0, 0.015, 0]}
         args={[40, 32]}
         cellSize={0.5}
@@ -148,9 +213,10 @@ function Floor() {
         sectionSize={2}
         sectionThickness={1.15}
         sectionColor="#2a8eab"
-        fadeDistance={28}
+        fadeDistance={22}
         fadeStrength={1.15}
         infiniteGrid
+        followCamera={false}
       />
     </group>
   );
@@ -166,28 +232,28 @@ function RoomFrame() {
   return (
     <group>
       {corners.map(([x, z], i) => (
-        <NeonBox key={i} position={[x, 1.28, z]} size={[0.07, 2.56, 0.07]} color="#3ec8de" />
+        <NeonBox key={i} position={[x, 1.28, z]} size={[0.07, 2.56, 0.07]} color="#3ec8de" silent />
       ))}
-      <NeonBox position={[-2.55, 2.52, -3.75]} size={[4.5, 0.05, 0.05]} color="#2a9eb4" />
-      <NeonBox position={[2.55, 2.52, -3.75]} size={[4.5, 0.05, 0.05]} color="#2a9eb4" />
-      <NeonBox position={[4.9, 2.52, -0.15]} size={[0.05, 0.05, 6.9]} color="#2a9eb4" />
-      <NeonBox position={[-4.9, 2.52, -0.15]} size={[0.05, 0.05, 6.9]} color="#2a9eb4" />
-      <NeonBox position={[0, 2.52, 3.45]} size={[9.6, 0.05, 0.05]} color="#2a9eb4" />
-      <mesh position={[-1.7, 2.42, -0.6]}>
+      <NeonBox position={[-2.55, 2.52, -3.75]} size={[4.5, 0.05, 0.05]} color="#2a9eb4" silent />
+      <NeonBox position={[2.55, 2.52, -3.75]} size={[4.5, 0.05, 0.05]} color="#2a9eb4" silent />
+      <NeonBox position={[4.9, 2.52, -0.15]} size={[0.05, 0.05, 6.9]} color="#2a9eb4" silent />
+      <NeonBox position={[-4.9, 2.52, -0.15]} size={[0.05, 0.05, 6.9]} color="#2a9eb4" silent />
+      <NeonBox position={[0, 2.52, 3.45]} size={[9.6, 0.05, 0.05]} color="#2a9eb4" silent />
+      <mesh raycast={noRaycast} position={[-1.7, 2.42, -0.6]}>
         <boxGeometry args={[2.6, 0.035, 0.08]} />
         <meshBasicMaterial color="#bffff4" toneMapped={false} />
       </mesh>
-      <mesh position={[2.3, 2.42, 0.4]}>
+      <mesh raycast={noRaycast} position={[2.3, 2.42, 0.4]}>
         <boxGeometry args={[1.7, 0.035, 0.08]} />
         <meshBasicMaterial color="#7ee7ff" toneMapped={false} />
       </mesh>
       {Array.from({ length: 8 }, (_, i) => (
-        <mesh key={i} position={[0, 0.55 + i * 0.22, -3.68]}>
+        <mesh raycast={noRaycast} key={i} position={[0, 0.55 + i * 0.22, -3.68]}>
           <boxGeometry args={[1.7, 0.045, 0.04]} />
           <meshBasicMaterial color={i % 2 ? "#163040" : "#1c3c4c"} toneMapped={false} />
         </mesh>
       ))}
-      <NeonBox position={[0, 2.35, -3.68]} size={[1.85, 0.05, 0.05]} color="#5cefff" />
+      <NeonBox position={[0, 2.35, -3.68]} size={[1.85, 0.05, 0.05]} color="#5cefff" silent />
     </group>
   );
 }
@@ -197,11 +263,13 @@ function NeonBox({
   size,
   color = "#7af6ff",
   dim = false,
+  silent = false,
 }: {
   position?: [number, number, number];
   size: [number, number, number];
   color?: string;
   dim?: boolean;
+  silent?: boolean;
 }) {
   const [w, h, d] = size;
   const pad = dim ? 0.012 : 0.02;
@@ -210,13 +278,14 @@ function NeonBox({
     1 + (pad * 2) / Math.max(h, 0.02),
     1 + (pad * 2) / Math.max(d, 0.02),
   ];
+  const raycast = silent ? noRaycast : undefined;
   return (
     <group position={position}>
-      <mesh>
+      <mesh raycast={raycast}>
         <boxGeometry args={size} />
         <meshBasicMaterial color="#070b12" toneMapped={false} />
       </mesh>
-      <mesh scale={shell}>
+      <mesh raycast={noRaycast} scale={shell}>
         <boxGeometry args={size} />
         <meshBasicMaterial color={color} side={THREE.BackSide} toneMapped={false} />
       </mesh>
@@ -226,16 +295,28 @@ function NeonBox({
 
 function Bays({ w, h, z, color }: { w: number; h: number; z: number; color: string }) {
   const n = Math.max(2, Math.min(7, Math.round(h / 0.055)));
-  const gap = h / (n + 1);
+  const tex = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 64;
+    const g = canvas.getContext("2d");
+    if (!g) return null;
+    g.clearRect(0, 0, 32, 64);
+    g.fillStyle = color;
+    const gap = 64 / (n + 1);
+    const bar = Math.max(2, gap * 0.42);
+    for (let i = 0; i < n; i++) g.fillRect(2, gap * (i + 1) - bar / 2, 28, bar);
+    const map = new THREE.CanvasTexture(canvas);
+    map.needsUpdate = true;
+    return map;
+  }, [color, n]);
+  useEffect(() => () => tex?.dispose(), [tex]);
+  if (!tex) return null;
   return (
-    <group>
-      {Array.from({ length: n }, (_, i) => (
-        <mesh key={i} position={[w * -0.06, -h / 2 + gap * (i + 1), z]}>
-          <boxGeometry args={[w * 0.62, Math.min(0.016, gap * 0.38), 0.012]} />
-          <meshBasicMaterial color={color} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
+    <mesh raycast={noRaycast} position={[w * -0.06, 0, z]}>
+      <planeGeometry args={[w * 0.72, h]} />
+      <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
+    </mesh>
   );
 }
 
@@ -280,7 +361,7 @@ function Ribbon({ points, color, width, y = 0.028 }: { points: [number, number][
   );
   return (
     <group>
-      <mesh geometry={glow}>
+      <mesh geometry={glow} raycast={noRaycast}>
         <meshBasicMaterial
           color={color}
           transparent
@@ -291,7 +372,7 @@ function Ribbon({ points, color, width, y = 0.028 }: { points: [number, number][
           side={THREE.DoubleSide}
         />
       </mesh>
-      <mesh geometry={core}>
+      <mesh geometry={core} raycast={noRaycast}>
         <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
     </group>
@@ -300,7 +381,7 @@ function Ribbon({ points, color, width, y = 0.028 }: { points: [number, number][
 
 function Riser({ at, color }: { at: [number, number]; color: string }) {
   return (
-    <mesh position={[at[0], 0.58, at[1]]}>
+    <mesh raycast={noRaycast} position={[at[0], 0.58, at[1]]}>
       <boxGeometry args={[0.045, 1.16, 0.045]} />
       <meshBasicMaterial color={color} toneMapped={false} />
     </mesh>
@@ -311,7 +392,7 @@ function Joints({ points, color }: { points: [number, number][]; color: string }
   return (
     <group>
       {points.slice(1, -1).map(([x, z], i) => (
-        <mesh key={i} position={[x, 0.04, z]}>
+        <mesh key={i} raycast={noRaycast} position={[x, 0.04, z]}>
           <boxGeometry args={[0.12, 0.025, 0.12]} />
           <meshBasicMaterial color={color} toneMapped={false} />
         </mesh>
@@ -382,13 +463,13 @@ function Rack({ save, focus, onPick }: { save: Save; focus: string | null; onPic
   return (
     <group position={RACK}>
       {posts.map(([x, z], i) => (
-        <mesh key={i} position={[x, 1.32, z]}>
+        <mesh key={i} raycast={noRaycast} position={[x, 1.32, z]}>
           <boxGeometry args={[0.045, 2.64, 0.045]} />
           <meshBasicMaterial color="#9befff" toneMapped={false} />
         </mesh>
       ))}
-      <NeonBox position={[0, 2.62, 0.02]} size={[1.08, 0.05, 1.28]} color="#5cefff" />
-      <NeonBox position={[0, 0.03, 0.02]} size={[1.08, 0.04, 1.28]} color="#2a8eab" />
+      <NeonBox position={[0, 2.62, 0.02]} size={[1.08, 0.05, 1.28]} color="#5cefff" silent />
+      <NeonBox position={[0, 0.03, 0.02]} size={[1.08, 0.04, 1.28]} color="#2a8eab" silent />
       {save.servers
         .filter((srv) => srv.uStart)
         .map((srv) => (
@@ -453,7 +534,7 @@ function ServerUnit({
       <Led position={[0.34, h * 0.28, 0.57]} color={on ? "#7dffb0" : "#245868"} on={on} />
       {srv.hypervisor ? <Led position={[0.32, h * 0.1, 0.53]} color="#7ee7ff" on={on} /> : null}
       {Array.from({ length: Math.min(5, vms) }, (_, i) => (
-        <mesh key={i} position={[-0.28 + i * 0.07, -h * 0.32, 0.53]}>
+        <mesh key={i} raycast={noRaycast} position={[-0.28 + i * 0.07, -h * 0.32, 0.53]}>
           <boxGeometry args={[0.04, 0.018, 0.01]} />
           <meshBasicMaterial color="#7dffb0" toneMapped={false} />
         </mesh>
@@ -469,7 +550,7 @@ function Appliance({ uStart, on, label }: { uStart: number; on: boolean; label: 
   const color = on ? "#7ee7ff" : "#1d4e60";
   return (
     <group position={[0, y, 0.04]}>
-      <NeonBox size={[0.86, h, 1.02]} color={color} dim={!on} />
+      <NeonBox size={[0.86, h, 1.02]} color={color} dim={!on} silent />
       {plate ? (
         <mesh position={[-0.12, 0, 0.53]}>
           <planeGeometry args={[0.28, 0.08]} />
@@ -486,7 +567,7 @@ function Appliance({ uStart, on, label }: { uStart: number; on: boolean; label: 
 function LooseRouter() {
   return (
     <group position={[-2.7, 0.62, 2.15]}>
-      <NeonBox size={[0.62, 0.12, 0.36]} color="#24566a" dim />
+      <NeonBox size={[0.62, 0.12, 0.36]} color="#24566a" dim silent />
       <Led position={[0.2, 0.02, 0.19]} color="#24566a" on={false} />
     </group>
   );
@@ -500,14 +581,14 @@ function Ac({ on }: { on: boolean }) {
   const color = on ? "#5ef2d0" : "#245066";
   return (
     <group position={[3.05, 0, 1.7]}>
-      <NeonBox position={[0, 0.55, 0]} size={[1.15, 0.85, 0.7]} color={color} dim={!on} />
-      <mesh position={[0, 1.0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <NeonBox position={[0, 0.55, 0]} size={[1.15, 0.85, 0.7]} color={color} dim={!on} silent />
+      <mesh raycast={noRaycast} position={[0, 1.0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.22, 0.38, 28]} />
         <meshBasicMaterial color={color} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
       <group ref={fan} position={[0, 1.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         {[0, 1, 2].map((i) => (
-          <mesh key={i} rotation={[0, 0, i * (Math.PI / 3)]}>
+          <mesh key={i} raycast={noRaycast} rotation={[0, 0, i * (Math.PI / 3)]}>
             <boxGeometry args={[0.62, 0.05, 0.02]} />
             <meshBasicMaterial color="#d5fff4" toneMapped={false} />
           </mesh>
@@ -523,15 +604,15 @@ function Ac({ on }: { on: boolean }) {
 function Bench({ backup, probe }: { backup: boolean; probe: boolean }) {
   return (
     <group position={[-3.15, 0, 2.2]}>
-      <NeonBox position={[0, 0.4, 0]} size={[1.7, 0.06, 0.62]} color="#3a4e5c" dim />
+      <NeonBox position={[0, 0.4, 0]} size={[1.7, 0.06, 0.62]} color="#3a4e5c" dim silent />
       {[-0.72, 0.72].map((x) => (
-        <mesh key={x} position={[x, 0.18, 0]}>
+        <mesh key={x} raycast={noRaycast} position={[x, 0.18, 0]}>
           <boxGeometry args={[0.05, 0.36, 0.5]} />
           <meshBasicMaterial color="#121820" toneMapped={false} />
         </mesh>
       ))}
-      <NeonBox position={[0.42, 0.58, 0]} size={[0.42, 0.26, 0.04]} color={backup ? "#3ee0c2" : "#1d4e60"} dim={!backup} />
-      {probe ? <NeonBox position={[-0.42, 0.5, 0.08]} size={[0.22, 0.07, 0.16]} color="#7ee7ff" /> : null}
+      <NeonBox position={[0.42, 0.58, 0]} size={[0.42, 0.26, 0.04]} color={backup ? "#3ee0c2" : "#1d4e60"} dim={!backup} silent />
+      {probe ? <NeonBox position={[-0.42, 0.5, 0.08]} size={[0.22, 0.07, 0.16]} color="#7ee7ff" silent /> : null}
     </group>
   );
 }
@@ -554,6 +635,7 @@ function Packets({ points, count, color }: { points: [number, number][]; count: 
       {Array.from({ length: count }, (_, i) => (
         <mesh
           key={i}
+          raycast={noRaycast}
           ref={(node) => {
             refs.current[i] = node;
           }}
@@ -601,7 +683,7 @@ function FloorMark({
   const tex = useLabel(text, color, 512, 128);
   if (!tex) return null;
   return (
-    <mesh position={position} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+    <mesh raycast={noRaycast} position={position} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
       <planeGeometry args={[2.4, 0.48]} />
       <meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
     </mesh>
@@ -610,13 +692,19 @@ function FloorMark({
 
 function Led({ position, color, on }: { position: [number, number, number]; color: string; on: boolean }) {
   const mat = useRef<THREE.MeshBasicMaterial>(null);
-  useFrame((state) => {
-    if (!mat.current) return;
-    mat.current.opacity = on ? 0.55 + Math.sin(state.clock.elapsedTime * 4) * 0.45 : 0.2;
-  });
+  useEffect(() => {
+    const material = mat.current;
+    if (!material) return;
+    const entry = { mat: material, on };
+    ledMats.push(entry);
+    return () => {
+      const index = ledMats.indexOf(entry);
+      if (index >= 0) ledMats.splice(index, 1);
+    };
+  }, [on]);
   return (
-    <mesh position={position}>
-      <sphereGeometry args={[0.028, 10, 10]} />
+    <mesh raycast={noRaycast} position={position}>
+      <boxGeometry args={[0.045, 0.045, 0.02]} />
       <meshBasicMaterial ref={mat} color={color} transparent toneMapped={false} />
     </mesh>
   );
